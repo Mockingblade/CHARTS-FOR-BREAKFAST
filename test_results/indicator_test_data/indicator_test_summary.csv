@@ -1,0 +1,7 @@
+Instrument,Timeframe,Rows,First_Date,Last_Date,Valid_RSI,Valid_ADX,Valid_EMA200,Volume_Status,File
+NIFTY50,1D,495,2024-11-21,2026-11-20,481,469,495,Available,NIFTY50_1D_indicators.csv
+NIFTY50,1W,105,2024-11-22,2026-11-20,91,79,105,Available,NIFTY50_1W_indicators.csv
+NIFTY50,1M,24,2024-11-30,2026-10-31,10,0,24,Available,NIFTY50_1M_indicators.csv
+RELIANCE,1D,496,2024-11-21,2026-11-20,482,470,496,Available,RELIANCE_1D_indicators.csv
+RELIANCE,1W,105,2024-11-22,2026-11-20,91,79,105,Available,RELIANCE_1W_indicators.csv
+RELIANCE,1M,24,2024-11-30,2026-10-31,10,0,24,Available,RELIANCE_1M_indicators.csv
