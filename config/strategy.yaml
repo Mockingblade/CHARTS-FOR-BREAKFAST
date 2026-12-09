@@ -1,0 +1,56 @@
+# DRAFT strategy: placeholder thresholds built from the indicator list you gave
+# (Dow theory, S/R zones, EMAs, BB2/BB3, higher-timeframe MACD, RSI, Stochastic, ADX/DMI, volume).
+# They are starting points to be replaced by your own rules; nothing here is tuned or validated.
+# Long-only, daily signals evaluated at the close, entries at the next open.
+
+higher_tf:                      # top-down filter, always from the last COMPLETED bar
+  monthly_dow_not: down         # monthly Dow trend must not be "down"
+  weekly_dow: up                # weekly Dow trend must be "up"
+  weekly_macd_hist_positive: true
+
+daily_trend:
+  ema_slow: 200                 # close must be above this EMA ...
+  ema_mid: 50                   # ... and this EMA must be above ema_slow
+  adx_min: 20
+  require_di_bull: true         # +DI > -DI
+  dow: [up, range]              # allowed daily Dow states
+
+setups:
+  pullback:                     # pullback into a support zone with a bullish turn
+    zone_min_score: 2.0
+    touch_tol_atr: 0.5          # bar low may be up to this many ATR above the zone top
+    rsi_range: [35, 62]
+    require_rsi_rising: true
+    require_stoch_cross: true   # %K crosses above %D on the signal bar
+    stoch_k_max: 70
+    min_volume_ratio: 0.0
+  breakout:                     # close above a resistance zone on volume
+    zone_min_score: 2.0
+    break_buffer_atr: 0.1
+    min_volume_ratio: 1.5
+    rsi_max: 80
+    below_bb3_upper: true       # not already stretched beyond the 3-sigma band
+
+risk:
+  stop_atr_buffer: 0.5          # stop = zone low (or signal low) minus this many ATR
+  max_risk_atr: 3.0             # skip if entry-to-stop is wider than this
+  min_rr: 2.0                   # skip if the distance to target / distance to stop is lower
+  target_min_zone_score: 2.0    # next resistance used as target must score at least this
+  fallback_target_r: 3.0        # target when no resistance zone exists above
+  risk_per_trade_pct: 1.0       # used by the journal/position sizing, not by R-based stats
+
+exits:
+  breakeven_at_r: 1.0           # move stop to entry once the trade is +1R
+  trail: {type: ema, ema: 20}   # type: ema | chandelier | none
+  chandelier_atr: 3.0
+  ema_cross_exit: [9, 20]       # exit next open when the fast EMA crosses below the slow EMA
+  max_hold_bars: 80
+
+costs_pct_per_side:             # commission + taxes + slippage, per side
+  nse: 0.12
+  us: 0.03
+
+backtest:
+  start: "2012-01-01"
+  oos_start: "2021-01-01"       # trades signalled on/after this date are reported as out-of-sample
+  zone_step: 10                 # recompute S/R zones every N bars (point-in-time, speed trade-off)

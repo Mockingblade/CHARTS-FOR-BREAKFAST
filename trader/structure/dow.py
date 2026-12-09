@@ -1,5 +1,8 @@
 """Dow theory trend state from confirmed swing pivots."""
-from trader.structure.pivots import Pivot
+import numpy as np
+import pandas as pd
+
+from trader.structure.pivots import Pivot, pivot_stream
 
 
 def dow_trend(pivots: list[Pivot], close: float | None = None) -> dict:
@@ -23,3 +26,12 @@ def dow_trend(pivots: list[Pivot], close: float | None = None) -> dict:
             brk = "up"
     return {"trend": trend, "break": brk, "higher_high": hh, "higher_low": hl,
             "last_high": highs[1].price, "last_low": lows[1].price}
+
+
+def dow_series(df: pd.DataFrame, n: int = 5, min_swing_atr: float = 1.5) -> pd.Series:
+    """Point-in-time Dow trend ('up'/'down'/'range'/'unknown') for every bar of df."""
+    state = np.full(len(df), None, dtype=object)
+    for conf, piv in pivot_stream(df, n, min_swing_atr):
+        if conf < len(df):
+            state[conf] = dow_trend(piv[-4:])["trend"]   # last 4 alternating = 2 highs + 2 lows
+    return pd.Series(state, index=df.index).ffill().fillna("unknown")

@@ -32,8 +32,14 @@ def _fractals(values: np.ndarray, n: int, want_max: bool) -> list[int]:
     return [int(i) + n for i in np.flatnonzero(pick == n)]
 
 
-def find_pivots(df: pd.DataFrame, n: int = 5, min_swing_atr: float = 1.5) -> list[Pivot]:
-    """Alternating swing highs/lows. Swings smaller than min_swing_atr * ATR are ignored."""
+def pivot_stream(df: pd.DataFrame, n: int = 5, min_swing_atr: float = 1.5):
+    """Yield (confirmed_idx, pivots) after each candidate pivot becomes known.
+
+    `pivots` is the live alternating list; read it before advancing. The state yielded at
+    confirmed_idx t equals find_pivots(df.iloc[:t+1]), because a fractal at bar i only needs
+    bars up to i+n and ATR at i only needs bars up to i. This gives point-in-time structure
+    for a whole history in a single pass.
+    """
     high, low = df["High"].to_numpy(float), df["Low"].to_numpy(float)
     a = (df["ATR_14"] if "ATR_14" in df else atr(df)).to_numpy(float)
     if "Volume_SMA_20" in df:
@@ -60,4 +66,12 @@ def find_pivots(df: pd.DataFrame, n: int = 5, min_swing_atr: float = 1.5) -> lis
             thr = min_swing_atr * a[i] if np.isfinite(a[i]) else 0.0
             if abs(p.price - out[-1].price) >= thr:
                 out.append(p)
-    return out
+        yield i + n, out
+
+
+def find_pivots(df: pd.DataFrame, n: int = 5, min_swing_atr: float = 1.5) -> list[Pivot]:
+    """Alternating swing highs/lows. Swings smaller than min_swing_atr * ATR are ignored."""
+    out: list[Pivot] = []
+    for _, out in pivot_stream(df, n, min_swing_atr):
+        pass
+    return list(out)

@@ -3,6 +3,7 @@
   fetch  [--market nse|us|all] [--limit N] [--full] [--refresh-universe]
   zones  SYMBOL            print zones and Dow trend per timeframe
   chart  SYMBOL [--bars N] write an interactive HTML chart with zones to data/charts
+  backtest [--market] [--symbols ...] [--setup pullback|breakout|both]  trades + R statistics
   validate CSV [--map "TV col=our col"]  compare indicators with a TradingView export
 """
 import argparse
@@ -92,6 +93,59 @@ def cmd_chart(args) -> None:
     print("wrote", path)
 
 
+def _backtest_worker(job):
+    symbol, market, setups, cfg_path = job
+    from trader.strategy.backtest import run_symbol
+    from trader.strategy.config import load_config
+    cfg = load_config(cfg_path)
+    con = store.connect(read_only=True)
+    try:
+        return run_symbol(symbol, market, store.load_daily(con, symbol), cfg, setups)
+    except Exception as e:   # one bad symbol must not kill a universe run
+        return [{"symbol": symbol, "error": repr(e)}]
+    finally:
+        con.close()
+
+
+def cmd_backtest(args) -> None:
+    from concurrent.futures import ProcessPoolExecutor
+
+    from trader.config import DATA_DIR
+    from trader.strategy import stats
+    from trader.strategy.config import load_config
+
+    cfg = load_config(args.config)
+    setups = ("pullback", "breakout") if args.setup == "both" else (args.setup,)
+    con = store.connect(read_only=True)
+    jobs = []
+    for m in (MARKETS if args.market == "all" else (args.market,)):
+        syms = [s for s in store.list_symbols(con, m) if not s.startswith("^")]
+        jobs += [(s, m, setups, args.config) for s in (syms[:args.limit] if args.limit else syms)]
+    if args.symbols:
+        jobs = [(s, "nse" if s.endswith(".NS") else "us", setups, args.config) for s in args.symbols]
+    con.close()
+
+    rows, errors = [], []
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        for n, res in enumerate(pool.map(_backtest_worker, jobs, chunksize=2), 1):
+            for r in res:
+                (errors if "error" in r else rows).append(r)
+            if n % 50 == 0:
+                print(f"  {n}/{len(jobs)} symbols, {len(rows)} trades", flush=True)
+    for e in errors[:10]:
+        print("error:", e["symbol"], e["error"])
+    if not rows:
+        sys.exit("no trades produced")
+    trades = pd.DataFrame(rows)
+    out = DATA_DIR / "backtests"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"{args.name}.csv"
+    trades.to_csv(path, index=False)
+    pd.set_option("display.width", 200)
+    print(stats.report(trades, cfg.backtest.oos_start).to_string(index=False))
+    print(f"\n{len(jobs)} symbols, {len(errors)} errors, trades saved to {path}")
+
+
 def cmd_validate(args) -> None:
     from trader import validate
     res = validate.run(args.csv, args.map)
@@ -119,6 +173,16 @@ def main(argv=None) -> None:
     c.add_argument("--bars", type=int, default=500)
     c.add_argument("--min-score", type=float, default=1.0)
     c.set_defaults(fn=cmd_chart)
+
+    b = sub.add_parser("backtest", help="run the configured setups over stored history")
+    b.add_argument("--market", choices=[*MARKETS, "all"], default="all")
+    b.add_argument("--symbols", nargs="*", help="explicit tickers (overrides --market)")
+    b.add_argument("--limit", type=int, help="first N symbols per market")
+    b.add_argument("--setup", choices=["pullback", "breakout", "both"], default="both")
+    b.add_argument("--config", default=None, help="strategy YAML (default config/strategy.yaml)")
+    b.add_argument("--workers", type=int, default=4)
+    b.add_argument("--name", default="latest", help="output name under data/backtests")
+    b.set_defaults(fn=cmd_backtest)
 
     v = sub.add_parser("validate", help="compare our indicators with a TradingView CSV export")
     v.add_argument("csv")

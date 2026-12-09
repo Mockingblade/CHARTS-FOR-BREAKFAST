@@ -9,7 +9,7 @@ backtesting, email alerts and a trade journal. Research only, not financial advi
 - [x] Phase 1: daily data in DuckDB (25+ years, ~1,000 symbols), indicators, 1W/1M resampling
 - [ ] Phase 1: validate indicators against a TradingView export (`validate` command, waiting on an export)
 - [x] Phase 2: swing pivots, Dow trend, S/R zones (log-price clustering, multi-timeframe merge)
-- [ ] Phase 3: strategy config, confluence engine, backtester
+- [x] Phase 3 (draft rules): YAML strategy config, point-in-time multi-timeframe features, pullback + breakout setups, backtester. Thresholds are placeholders until your own rules replace them
 - [ ] Phase 4: scanner and email alerts
 - [ ] Phase 5: Streamlit journal and open-trade monitor
 
@@ -19,6 +19,7 @@ backtesting, email alerts and a trade journal. Research only, not financial advi
 venv\Scripts\python -m trader.cli fetch --market all     # incremental after the first run
 venv\Scripts\python -m trader.cli zones RELIANCE.NS      # Dow trend + zones per symbol
 venv\Scripts\python -m trader.cli chart AAPL             # data\charts\AAPL_zones.html
+venv\Scripts\python -m trader.cli backtest --market all      # R-multiple stats, in/out-of-sample split
 venv\Scripts\python -m trader.cli validate tv_export.csv # compare indicators with TradingView
 venv\Scripts\python -m pytest
 ```
@@ -33,6 +34,7 @@ symbol's full history is reloaded automatically.
 trader/data/        universe lists, DuckDB store, Yahoo fetch, 1W/1M resampling
 trader/indicators.py
 trader/structure/   pivots.py, dow.py, zones.py
+trader/strategy/    config (config/strategy.yaml), features, signals, backtest, stats
 trader/validate.py  TradingView comparison
 tests/              pytest (no network)
 experiments/        original exploratory scripts and their outputs

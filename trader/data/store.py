@@ -20,10 +20,11 @@ _RENAME = {"open": "Open", "high": "High", "low": "Low", "close": "Close",
            "adj_close": "AdjClose", "volume": "Volume"}
 
 
-def connect(path=DB_PATH) -> duckdb.DuckDBPyConnection:
+def connect(path=DB_PATH, read_only: bool = False) -> duckdb.DuckDBPyConnection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(str(path))
-    con.execute(_SCHEMA)
+    con = duckdb.connect(str(path), read_only=read_only)
+    if not read_only:
+        con.execute(_SCHEMA)
     return con
 
 

@@ -115,3 +115,16 @@ def test_weekly_resample_drops_incomplete_week():
     assert wk["Volume"].iloc[0] == 50
     mo = resample(daily, "1M")
     assert mo.empty                                            # January not finished yet
+
+
+def test_dow_series_is_point_in_time():
+    from trader.structure.dow import dow_series
+    rng = np.random.default_rng(11)
+    close = 100 + np.cumsum(rng.normal(0, 1.0, 400))
+    idx = pd.bdate_range("2020-01-01", periods=400)
+    df = add_indicators(pd.DataFrame({"Open": close, "High": close + 1, "Low": close - 1,
+                                      "Close": close, "Volume": 1000}, index=idx))
+    series = dow_series(df, n=4, min_swing_atr=1.0)
+    for t in range(60, 400, 37):
+        expected = dow_trend(find_pivots(df.iloc[: t + 1], 4, 1.0))["trend"]
+        assert series.iloc[t] == expected, t
